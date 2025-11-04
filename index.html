@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>100 Galileanos Dicen</title>
+  <meta name="description" content="Juego educativo sobre reproducción humana al estilo Family Feud.">
+
+  <!-- Iconos para PWA -->
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+
+  <!-- Manifest -->
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Estilos (mismos que antes, ligeramente ajustados) -->
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(to right, #e0f7fa, #f8bbd0);
+      margin: 0;
+      padding: 15px;
+      color: #333;
+    }
+    .container {
+      max-width: 850px;
+      margin: 0 auto;
+      background: white;
+      padding: 20px;
+      border-radius: 18px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+    }
+    h1 {
+      text-align: center;
+      color: #d81b60;
+      margin-top: 0;
+    }
+    .team-score {
+      display: flex;
+      justify-content: space-around;
+      font-size: 1.3em;
+      margin: 15px 0;
+      font-weight: bold;
+    }
+    .high-score {
+      text-align: center;
+      font-style: italic;
+      color: #555;
+      margin-bottom: 10px;
+    }
+    .round-selector {
+      margin: 20px 0;
+      text-align: center;
+    }
+    .round-selector button {
+      margin: 5px;
+      padding: 10px 15px;
+      font-size: 1em;
+      border: none;
+      border-radius: 10px;
+      background: #8ec5fc;
+      color: white;
+      cursor: pointer;
+    }
+    .round-selector button:hover {
+      background: #6bb0f5;
+    }
+    .question {
+      font-size: 1.3em;
+      text-align: center;
+      margin: 15px 0;
+      color: #0277bd;
+      background: #e3f2fd;
+      padding: 10px;
+      border-radius: 10px;
+    }
+    .timer {
+      text-align: center;
+      font-size: 1.2em;
+      color: #d32f2f;
+      font-weight: bold;
+      margin: 10px 0;
+    }
+    .answer-input {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin: 15px 0;
+    }
+    .answer-input input {
+      padding: 10px;
+      font-size: 1em;
+      width: 220px;
+      border: 2px solid #ccc;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .answer-input button {
+      padding: 10px 18px;
+      font-size: 1em;
+      background: #388e3c;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .board {
+      margin-top: 20px;
+    }
+    .board-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px;
+      margin: 6px 0;
+      background: #f9f9f9;
+      border-radius: 8px;
+      border-left: 4px solid #8ec5fc;
+    }
+    .hidden {
+      color: transparent;
+      text-shadow: 0 0 10px #aaa;
+    }
+    .feedback {
+      text-align: center;
+      margin: 15px 0;
+      font-weight: bold;
+      min-height: 25px;
+    }
+    .correct { color: #2e7d32; }
+    .incorrect { color: #c62828; }
+    .image-container {
+      text-align: center;
+      margin: 15px 0;
+    }
+    .image-container img {
+      max-width: 100%;
+      max-height: 180px;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    /* Botón de instalación (opcional) */
+    #installButton {
+      position: fixed;
+      bottom: 15px;
+      right: 15px;
+      padding: 10px 15px;
+      background: #ff5722;
+      color: white;
+      border: none;
+      border-radius: 50px;
+      font-size: 14px;
+      cursor: pointer;
+      display: none;
+      z-index: 1000;
+    }
+  </style>
+</head>
+<body>
+  <button id="installButton">➕ Instalar App</button>
+
+  <div class="container">
+    <h1>🔬 100 Galileanos Dicen</h1>
+    <p style="text-align:center; color:#555;">Adivina las respuestas más comunes sobre reproducción humana</p>
+
+    <div class="high-score" id="highScore"></div>
+
+    <div class="team-score">
+      <div>Equipo A: <span id="scoreA">0</span> pts</div>
+      <div>Equipo B: <span id="scoreB">0</span> pts</div>
+    </div>
+
+    <div class="round-selector">
+      <button onclick="selectRound(0)">Ronda 1</button>
+      <button onclick="selectRound(1)">Ronda 2</button>
+      <button onclick="selectRound(2)">Ronda 3</button>
+      <button onclick="selectRound(3)">Ronda 4</button>
+    </div>
+
+    <div class="image-container">
+      <img id="roundImage" src="" alt="Ilustración" onerror="this.style.display='none'" />
+    </div>
+
+    <div class="question" id="question"></div>
+    <div class="timer" id="timer">⏳ 15s</div>
+
+    <div class="answer-input">
+      <input type="text" id="userAnswer" placeholder="Tu respuesta..." maxlength="30" />
+      <button onclick="checkAnswer()">Enviar</button>
+    </div>
+
+    <div class="feedback" id="feedback"></div>
+    <div class="board" id="answerBoard"></div>
+  </div>
+
+  <script>
+    // === DATOS DEL JUEGO ===
+    const rounds = [
+      {
+        question: "Nombra una parte del aparato reproductor femenino:",
+        image: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5d/Gray1159.png/640px-Gray1159.png",
+        answers: [{t:"Útero",p:35},{t:"Ovarios",p:25},{t:"Trompas de Falopio",p:18},{t:"Vagina",p:12},{t:"Cuello uterino",p:10}]
+      },
+      {
+        question: "Nombra una parte del aparato reproductor masculino:",
+        image: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/21/Illustration_of_male_reproductive_system.svg/640px-Illustration_of_male_reproductive_system.svg.png",
+        answers: [{t:"Pene",p:40},{t:"Testículos",p:30},{t:"Próstata",p:12},{t:"Vesículas seminales",p:10},{t:"Conductos deferentes",p:8}]
+      },
+      {
+        question: "Nombra una hormona reproductiva:",
+        image: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/Hormones_and_glands_of_the_endocrine_system.svg/640px-Hormones_and_glands_of_the_endocrine_system.svg.png",
+        answers: [{t:"Estrógeno",p:30},{t:"Testosterona",p:25},{t:"Progesterona",p:20},{t:"FSH",p:15},{t:"LH",p:10}]
+      },
+      {
+        question: "Nombra un síntoma o etapa del embarazo:",
+        image: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/Pregnant_anatomy.svg/640px-Pregnant_anatomy.svg.png",
+        answers: [{t:"Primer trimestre",p:25},{t:"Náuseas",p:22},{t:"Segundo trimestre",p:20},{t:"Antojos",p:18},{t:"Cansancio",p:15}]
+      }
+    ];
+
+    // === Variables del juego ===
+    let currentRound = null;
+    let revealed = [];
+    let strikes = 0;
+    let currentTeam = 'A';
+    let scores = { A: 0, B: 0 };
+    let timer = null;
+    let timeLeft = 15;
+    let deferredPrompt = null;
+
+    // === Sonidos ===
+    function playSound(type) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const oscillator = ctx.createOscillator();
+        const gainNode = ctx.createGain();
+        oscillator.connect(gainNode);
+        gainNode.connect(ctx.destination);
+        oscillator.type = 'sine';
+
+        if (type === 'correct') {
+          oscillator.frequency.setValueAtTime(523.25, ctx.currentTime);
+          oscillator.frequency.setValueAtTime(659.25, ctx.currentTime + 0.2);
+          oscillator.frequency.setValueAtTime(783.99, ctx.currentTime + 0.4);
+          gainNode.gain.setValueAtTime(0.3, ctx.currentTime);
+        } else {
+          oscillator.frequency.setValueAtTime(220, ctx.currentTime);
+          oscillator.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + 0.5);
+          gainNode.gain.setValueAtTime(0.2, ctx.currentTime);
+        }
+        oscillator.start();
+        oscillator.stop(ctx.currentTime + (type === 'correct' ? 0.6 : 0.5));
+      } catch (e) {
+        console.log("Audio no disponible");
+      }
+    }
+
+    // === Temporizador ===
+    function startTimer() {
+      clearInterval(timer);
+      timeLeft = 15;
+      document.getElementById('timer').textContent = `⏳ ${timeLeft}s`;
+      timer = setInterval(() => {
+        timeLeft--;
+        document.getElementById('timer').textContent = `⏳ ${timeLeft}s`;
+        if (timeLeft <= 0) {
+          clearInterval(timer);
+          handleTimeout();
+        }
+      }, 1000);
+    }
+
+    function handleTimeout() {
+      strikes++;
+      feedback('⏰ ¡Tiempo agotado!', false);
+      if (strikes >= 3) {
+        feedback('¡3 errores! Turno del otro equipo.', false);
+        switchTeam();
+      }
+    }
+
+    function switchTeam() {
+      currentTeam = currentTeam === 'A' ? 'B' : 'A';
+      strikes = 0;
+      startTimer();
+    }
+
+    function feedback(msg, isCorrect = true) {
+      const el = document.getElementById('feedback');
+      el.innerHTML = `<span class="${isCorrect ? 'correct' : 'incorrect'}">${msg}</span>`;
+      if (!isCorrect) playSound('error');
+    }
+
+    // === Lógica del juego ===
+    function selectRound(index) {
+      if (!rounds[index]) return;
+      currentRound = rounds[index];
+      revealed = Array(currentRound.answers.length).fill(false);
+      strikes = 0;
+      document.getElementById('question').innerText = currentRound.question;
+      document.getElementById('roundImage').src = currentRound.image;
+      renderBoard();
+      document.getElementById('feedback').innerHTML = '';
+      document.getElementById('userAnswer').value = '';
+      startTimer();
+      updateScore();
+    }
+
+    function renderBoard() {
+      const board = document.getElementById('answerBoard');
+      board.innerHTML = '';
+      currentRound.answers.forEach((a, i) => {
+        const row = document.createElement('div');
+        row.className = 'board-row ' + (revealed[i] ? '' : 'hidden');
+        row.innerText = revealed[i] ? `${a.t} (${a.p})` : '?????';
+        board.appendChild(row);
+      });
+    }
+
+    function checkAnswer() {
+      const input = document.getElementById('userAnswer');
+      let ans = input.value.trim().toLowerCase();
+      if (!ans) return feedback('Escribe una respuesta.');
+
+      const norm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const foundIndex = currentRound.answers.findIndex((a, i) =>
+        !revealed[i] && (norm(a.t).includes(norm(ans)) || norm(ans).includes(norm(a.t)))
+      );
+
+      if (foundIndex !== -1) {
+        revealed[foundIndex] = true;
+        const pts = currentRound.answers[foundIndex].p;
+        scores[currentTeam] += pts;
+        feedback(`¡Correcto! +${pts} puntos.`, true);
+        playSound('correct');
+        renderBoard();
+        updateScore();
+        saveHighScore();
+        input.value = '';
+        startTimer();
+        strikes = 0;
+      } else {
+        strikes++;
+        feedback(`❌ Incorrecto. (${strikes}/3 errores)`, false);
+        input.value = '';
+        if (strikes >= 3) {
+          feedback('¡3 errores! Turno del otro equipo.', false);
+          switchTeam();
+        }
+      }
+    }
+
+    function updateScore() {
+      document.getElementById('scoreA').textContent = scores.A;
+      document.getElementById('scoreB').textContent = scores.B;
+    }
+
+    function saveHighScore() {
+      const total = scores.A + scores.B;
+      const saved = localStorage.getItem('galileanosHighScore');
+      if (!saved || total > parseInt(saved)) {
+        localStorage.setItem('galileanosHighScore', total.toString());
+        showHighScore();
+      }
+    }
+
+    function showHighScore() {
+      const s = localStorage.getItem('galileanosHighScore');
+      document.getElementById('highScore').textContent = s ? `🏆 Récord: ${s} puntos` : '';
+    }
+
+    // === PWA: Instalación ===
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installButton').style.display = 'block';
+    });
+
+    document.getElementById('installButton').addEventListener('click', () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then((choiceResult) => {
+          if (choiceResult.outcome === 'accepted') {
+            console.log('Usuario instaló la PWA');
+          }
+          deferredPrompt = null;
+          document.getElementById('installButton').style.display = 'none';
+        });
+      }
+    });
+
+    // === Inicialización ===
+    window.addEventListener('load', () => {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js')
+          .then(reg => console.log('SW registrado'))
+          .catch(err => console.log('Error al registrar SW:', err));
+      }
+      showHighScore();
+      selectRound(0);
+    });
+
+    document.getElementById('userAnswer').addEventListener('keypress', e => {
+      if (e.key === 'Enter') checkAnswer();
+    });
+  </script>
+</body>
+</html>
